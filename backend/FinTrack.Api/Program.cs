@@ -8,11 +8,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
+// Store DateTime values as "timestamp without time zone", the same way SQL Server did.
+// Without this, Npgsql rejects dates that are not marked as UTC (e.g. "2026-12-07" from the frontend).
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Database
+// Database (PostgreSQL)
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // JWT authentication
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
@@ -67,18 +71,26 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Render's free tier has no shell for "dotnet ef database update",
+// so the app applies pending migrations itself when this setting is true.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
 app.UseExceptionHandler();
 
 // API docs are public so reviewers can try the API
 app.MapOpenApi();
 app.MapScalarApiReference();
 
-// Health check for Elastic Beanstalk
+// Health check (used by Render)
 app.MapGet("/", () => Results.Ok(new { status = "FinTrack API is running" }));
 
 app.UseCors("Frontend");
 
-// On AWS, HTTPS is handled in front of the app, so only redirect locally
+// In production, HTTPS is handled by the hosting platform in front of the app, so only redirect locally
 if (!app.Environment.IsProduction())
 {
     app.UseHttpsRedirection();
