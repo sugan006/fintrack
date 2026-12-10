@@ -46,8 +46,10 @@ public async Task<PagedResult<TransactionResponse>> GetPagedAsync(int userId, Tr
     }
     if (!string.IsNullOrWhiteSpace(q.Search))
     {
-        var search = q.Search.Trim();
-        query = query.Where(t => t.Description != null && t.Description.Contains(search));
+        // PostgreSQL LIKE is case-sensitive (SQL Server's default collation is not),
+        // so compare in lower case to keep "lunch" matching "Lunch".
+        var term = q.Search.Trim().ToLower();
+        query = query.Where(t => t.Description != null && t.Description.ToLower().Contains(term));
     }
 
     var totalCount = await query.CountAsync();

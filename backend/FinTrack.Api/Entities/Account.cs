@@ -12,5 +12,8 @@ public class Account
 
     public User User { get; set; } = null!;
     public ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
-    public byte[] RowVersion { get; set; } = [];
+
+    // Concurrency token. On PostgreSQL a uint marked IsRowVersion() maps to the built-in
+    // xmin system column, which changes on every update (replaces SQL Server's rowversion).
+    public uint RowVersion { get; set; }
 }
