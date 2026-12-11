@@ -122,6 +122,7 @@ app.MapScalarApiReference();
 
 // Health check (used by Render)
 app.MapGet("/", () => Results.Ok(new { status = "FinTrack API is running" }));
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.UseCors("Frontend");
 app.UseRateLimiter();

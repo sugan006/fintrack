@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Spinner } from "@/components/ui";
+import ServerWakeNotice from "@/components/ServerWakeNotice";
 
 const NAV_LINKS = [
     { href: "/dashboard", label: "Dashboard" },
@@ -96,7 +97,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
             )}
 
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+                <ServerWakeNotice>{children}</ServerWakeNotice>
+            </main>
         </div>
     );
 }
