@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
@@ -16,6 +16,13 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: { default: "FinTrack", template: "%s · FinTrack" },
   description: "Personal finance tracker: accounts, transactions, transfers and a monthly dashboard.",
+  applicationName: "FinTrack",
+  appleWebApp: { capable: true, title: "FinTrack", statusBarStyle: "default" },
+};
+
+// Colours the phone's status bar / browser toolbar
+export const viewport: Viewport = {
+  themeColor: "#059669",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
