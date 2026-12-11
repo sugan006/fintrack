@@ -14,7 +14,8 @@ namespace FinTrack.Api.Services;
 public class AuthService(
     AppDbContext db,
     IOptions<JwtSettings> jwtOptions,
-    IOptions<AccessSettings> accessOptions) : IAuthService
+    IOptions<AccessSettings> accessOptions,
+    INotifier notifier) : IAuthService
 {
     private readonly JwtSettings _jwt = jwtOptions.Value;
     private readonly AccessSettings _access = accessOptions.Value;
@@ -40,10 +41,12 @@ public class AuthService(
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        return user.Role == UserRole.Admin
-            ? new RegisterResponse(false, "Welcome! You are signed in as the administrator.", CreateAuthResponse(user))
-            : new RegisterResponse(true,
-                "Thanks! Your access request has been sent. You can log in once it is approved.", null);
+        if (user.Role == UserRole.Admin)
+            return new RegisterResponse(false, "Welcome! You are signed in as the administrator.", CreateAuthResponse(user));
+
+        await notifier.NotifyAccessRequestAsync(user);
+        return new RegisterResponse(true,
+            "Thanks! Your access request has been sent. You can log in once it is approved.", null);
     }
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request)

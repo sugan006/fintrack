@@ -11,10 +11,11 @@ public class AuthServiceTests
     private const string AdminEmail = "admin@test.com";
     private const string Password = "Password123!";
 
-    private static AuthService CreateService(FinTrack.Api.Data.AppDbContext db) => new(
+    private static AuthService CreateService(FinTrack.Api.Data.AppDbContext db, FakeNotifier? notifier = null) => new(
         db,
         Options.Create(new JwtSettings { Issuer = "test", Audience = "test", Key = new string('k', 48), ExpiryMinutes = 60 }),
-        Options.Create(new AccessSettings { AdminEmail = AdminEmail, DefaultAccessDays = 7 }));
+        Options.Create(new AccessSettings { AdminEmail = AdminEmail, DefaultAccessDays = 7 }),
+        notifier ?? new FakeNotifier());
 
     private static RegisterRequest Register(string email) =>
         new() { FullName = "Test User", Email = email, Password = Password, RequestReason = "Recruiter" };
@@ -129,5 +130,28 @@ public class AuthServiceTests
 
         Assert.Equal("Admin", result?.Role);
         Assert.Equal(AccessStatus.Approved, db.Users.Single(u => u.Email == AdminEmail).Status);
+    }
+
+    [Fact]
+    public async Task Pending_registration_notifies_the_admin()
+    {
+        using var db = TestDb.Create();
+        var notifier = new FakeNotifier();
+
+        await CreateService(db, notifier).RegisterAsync(Register("new@test.com"));
+
+        var alert = Assert.Single(notifier.AccessRequests);
+        Assert.Equal("new@test.com", alert.Email);
+    }
+
+    [Fact]
+    public async Task Admin_registration_does_not_send_an_alert()
+    {
+        using var db = TestDb.Create();
+        var notifier = new FakeNotifier();
+
+        await CreateService(db, notifier).RegisterAsync(Register(AdminEmail));
+
+        Assert.Empty(notifier.AccessRequests);
     }
 }

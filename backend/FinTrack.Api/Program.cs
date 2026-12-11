@@ -21,6 +21,18 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // JWT authentication
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.Configure<AccessSettings>(builder.Configuration.GetSection("Access"));
+// Admin alerts: Telegram when configured, otherwise a no-op (local development, CI).
+builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("Telegram"));
+var telegram = builder.Configuration.GetSection("Telegram").Get<TelegramSettings>() ?? new TelegramSettings();
+if (telegram.IsConfigured)
+{
+    builder.Services.AddHttpClient<INotifier, TelegramNotifier>(c => c.Timeout = TimeSpan.FromSeconds(5))
+        .RemoveAllLoggers(); // the default HTTP logs include the URL, which contains the bot token
+}
+else
+{
+    builder.Services.AddSingleton<INotifier, NoOpNotifier>();
+}
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
     ?? throw new InvalidOperationException("Jwt settings are missing.");
 
