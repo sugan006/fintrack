@@ -4,6 +4,7 @@ using FinTrack.Api.Common;
 using FinTrack.Api.Data;
 using FinTrack.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -85,6 +86,17 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod()));
 
+// Limits the public demo login so it can't be abused.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("demo-login", limiter =>
+    {
+        limiter.PermitLimit = 30;
+        limiter.Window = TimeSpan.FromMinutes(1);
+    });
+});
+
 var app = builder.Build();
 
 // Render's free tier has no shell for "dotnet ef database update",
@@ -93,6 +105,13 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
+// Creates or refreshes the read-only "Quick look" demo data.
+if (app.Configuration.GetValue("Demo:Enabled", true))
+{
+    using var scope = app.Services.CreateScope();
+    await DemoDataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 
 app.UseExceptionHandler();
@@ -105,6 +124,7 @@ app.MapScalarApiReference();
 app.MapGet("/", () => Results.Ok(new { status = "FinTrack API is running" }));
 
 app.UseCors("Frontend");
+app.UseRateLimiter();
 
 // In production, HTTPS is handled by the hosting platform in front of the app, so only redirect locally
 if (!app.Environment.IsProduction())
@@ -112,6 +132,7 @@ if (!app.Environment.IsProduction())
     app.UseHttpsRedirection();
 }
 app.UseAuthentication();
+app.UseMiddleware<DemoReadOnlyMiddleware>(); // after authentication, so it can see the "demo" claim
 app.UseAuthorization();
 app.MapControllers();
 

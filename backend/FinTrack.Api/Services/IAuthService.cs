@@ -10,4 +10,7 @@ public interface IAuthService
     // Returns null for a wrong email or password.
     // Throws ForbiddenException if the account is pending, rejected, revoked or expired.
     Task<AuthResponse?> LoginAsync(LoginRequest request);
+
+    // Signs in to the shared read-only demo account (no password).
+    Task<AuthResponse> DemoLoginAsync();
 }

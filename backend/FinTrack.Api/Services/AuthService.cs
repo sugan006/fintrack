@@ -71,6 +71,14 @@ public class AuthService(
         return CreateAuthResponse(user);
     }
 
+    public async Task<AuthResponse> DemoLoginAsync()
+    {
+        var demo = await db.Users.FirstOrDefaultAsync(u => u.IsDemo && u.Status == AccessStatus.Approved)
+            ?? throw new NotFoundException("The demo is not available right now.");
+
+        return CreateAuthResponse(demo); // adds the "demo" claim because IsDemo is true
+    }
+
     private static void EnsureCanSignIn(User user)
     {
         if (user.Role == UserRole.Admin)

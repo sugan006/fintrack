@@ -3,6 +3,7 @@ using FinTrack.Api.DTOs.Auth;
 using FinTrack.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinTrack.Api.Controllers;
 
@@ -10,6 +11,12 @@ namespace FinTrack.Api.Controllers;
 [Route("api/auth")]
 public class AuthController(IAuthService authService) : ControllerBase
 {
+    // "Quick look": instant read-only access to sample data, no registration needed.
+    [HttpPost("demo")]
+    [EnableRateLimiting("demo-login")]
+    public async Task<ActionResult<AuthResponse>> Demo() =>
+        Ok(await authService.DemoLoginAsync());
+
     [HttpPost("register")]
     public async Task<ActionResult<RegisterResponse>> Register(RegisterRequest request)
     {
