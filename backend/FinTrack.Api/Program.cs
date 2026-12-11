@@ -132,6 +132,7 @@ if (!app.Environment.IsProduction())
     app.UseHttpsRedirection();
 }
 app.UseAuthentication();
+app.UseMiddleware<AccessCheckMiddleware>();
 app.UseMiddleware<DemoReadOnlyMiddleware>(); // after authentication, so it can see the "demo" claim
 app.UseAuthorization();
 app.MapControllers();
