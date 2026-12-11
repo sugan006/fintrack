@@ -1,5 +1,6 @@
 using FinTrack.Api.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace FinTrack.Api.Data;
 
@@ -12,12 +13,20 @@ public DbSet<Transaction> Transactions => Set<Transaction>();
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    modelBuilder.Entity<User>(e =>
+     modelBuilder.Entity<User>(e =>
     {
         e.Property(u => u.FullName).HasMaxLength(100).IsRequired();
         e.Property(u => u.Email).HasMaxLength(256).IsRequired();
         e.HasIndex(u => u.Email).IsUnique();
         e.Property(u => u.PasswordHash).IsRequired();
+
+        // Stored as text ("Admin", "Pending"...) like the other enums, so the data is readable.
+        e.Property(u => u.Role).HasConversion<string>().HasMaxLength(20)
+         .HasDefaultValue(UserRole.User);
+        e.Property(u => u.Status).HasConversion<string>().HasMaxLength(20)
+         .HasDefaultValue(AccessStatus.Pending);
+        e.Property(u => u.RequestReason).HasMaxLength(300);
+        e.HasIndex(u => u.Status); // the admin page lists users by status
     });
 
     modelBuilder.Entity<Account>(e =>
@@ -64,5 +73,18 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
     new Category { Id = 5, Name = "Bills", Type = CategoryType.Expense },
     new Category { Id = 6, Name = "Shopping", Type = CategoryType.Expense }
 );
+    // User timestamps are always stored in UTC. PostgreSQL returns them without a time zone,
+    // so mark them as UTC when reading; the API then sends them with a "Z" and browsers convert correctly.
+    var utc = new ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+    var utcNullable = new ValueConverter<DateTime?, DateTime?>(
+        v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
+    modelBuilder.Entity<User>(e =>
+    {
+        e.Property(u => u.CreatedAt).HasConversion(utc);
+        e.Property(u => u.ApprovedAt).HasConversion(utcNullable);
+        e.Property(u => u.AccessExpiresAt).HasConversion(utcNullable);
+    });
 }
 }

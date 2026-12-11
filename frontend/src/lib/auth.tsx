@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, clearToken, getToken, setToken } from "@/lib/api";
-import type { AuthResponse, LoginRequest, RegisterRequest } from "@/types";
+import type { AuthResponse, LoginRequest, RegisterRequest, RegisterResponse, UserRole } from "@/types";
 
 const USER_KEY = "fintrack_user";
 
@@ -10,6 +10,9 @@ export interface AuthUser {
     id: number;
     fullName: string;
     email: string;
+    role: UserRole;
+    isDemo: boolean;                 // the shared read-only "Quick look" account
+    accessExpiresAt: string | null;  // null = no expiry (admin)
 }
 
 interface AuthContextValue {
@@ -17,14 +20,23 @@ interface AuthContextValue {
     // true until we've checked localStorage in the browser
     loading: boolean;
     login: (data: LoginRequest) => Promise<void>;
-    register: (data: RegisterRequest) => Promise<void>;
+    loginDemo: () => Promise<void>;
+    // Returns the API's answer so the page can show "waiting for approval"
+    register: (data: RegisterRequest) => Promise<RegisterResponse>;
     logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function saveSession(response: AuthResponse): AuthUser {
-    const user = { id: response.userId, fullName: response.fullName, email: response.email };
+function saveSession(response: AuthResponse, isDemo = false): AuthUser {
+    const user: AuthUser = {
+        id: response.userId,
+        fullName: response.fullName,
+        email: response.email,
+        role: response.role,
+        isDemo,
+        accessExpiresAt: response.accessExpiresAt,
+    };
     setToken(response.token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     return user;
@@ -34,7 +46,17 @@ function readStoredUser(): AuthUser | null {
     if (!getToken()) return null;
     try {
         const raw = localStorage.getItem(USER_KEY);
-        return raw ? (JSON.parse(raw) as AuthUser) : null;
+        if (!raw) return null;
+        const stored = JSON.parse(raw) as Partial<AuthUser>;
+        // Sessions saved before roles existed don't have these fields
+        return {
+            id: stored.id ?? 0,
+            fullName: stored.fullName ?? "",
+            email: stored.email ?? "",
+            role: stored.role ?? "User",
+            isDemo: stored.isDemo ?? false,
+            accessExpiresAt: stored.accessExpiresAt ?? null,
+        };
     } catch {
         return null;
     }
@@ -55,8 +77,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(saveSession(await api.login(data)));
     }, []);
 
+    const loginDemo = useCallback(async () => {
+        setUser(saveSession(await api.demoLogin(), true));
+    }, []);
+
     const register = useCallback(async (data: RegisterRequest) => {
-        setUser(saveSession(await api.register(data)));
+        const result = await api.register(data);
+        // Only the admin is signed in straight away; everyone else waits for approval
+        if (result.auth) setUser(saveSession(result.auth));
+        return result;
     }, []);
 
     const logout = useCallback(() => {
@@ -66,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, loginDemo, register, logout }}>
             {children}
         </AuthContext.Provider>
     );

@@ -2,12 +2,15 @@
 export type AccountType = "Cash" | "Bank" | "Savings";
 export type CategoryType = "Income" | "Expense";
 export type TransactionType = "Income" | "Expense" | "TransferIn" | "TransferOut";
+export type UserRole = "User" | "Admin";
+export type AccessStatus = "Pending" | "Approved" | "Rejected" | "Revoked";
 
 // Auth
 export interface RegisterRequest {
   fullName: string;
   email: string;
   password: string;
+  requestReason?: string;
 }
 
 export interface LoginRequest {
@@ -21,6 +24,15 @@ export interface AuthResponse {
   userId: number;
   fullName: string;
   email: string;
+  role: UserRole;
+  accessExpiresAt: string | null;
+}
+
+// pendingApproval = true: no token yet, the admin must approve first
+export interface RegisterResponse {
+  pendingApproval: boolean;
+  message: string;
+  auth: AuthResponse | null;
 }
 
 export interface CurrentUser {
@@ -145,4 +157,19 @@ export interface ProblemDetails {
   status?: number;
   detail?: string;
   errors?: Record<string, string[]>;
+}
+
+// Admin
+export interface AdminUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  status: AccessStatus;
+  requestReason: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  accessExpiresAt: string | null;
+  isExpired: boolean;
+  isDemo: boolean;
 }

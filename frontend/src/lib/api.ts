@@ -1,7 +1,7 @@
 import type {
-    Account, AuthResponse, Category, CategoryType, CreateAccountRequest,
+    AccessStatus, Account, AdminUser, AuthResponse, Category, CategoryType, CreateAccountRequest,
     CreateTransactionRequest, CurrentUser, DashboardSummary, LoginRequest,
-    PagedResult, ProblemDetails, RegisterRequest, Transaction, TransactionQuery,
+    PagedResult, ProblemDetails, RegisterRequest, RegisterResponse, Transaction, TransactionQuery,
     TransactionRequest, TransferRequest, TransferResponse, UpdateAccountRequest,
 } from "@/types";
 
@@ -51,13 +51,21 @@ async function request<T>(
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
-    // Token expired or invalid: log out and go to the login page
+    // Token expired, invalid or access revoked: log out and go to the login page
     if (response.status === 401 && token) {
+        let notice = "Your session has expired. Please log in again.";
+        try {
+            const problem = (await response.json()) as ProblemDetails;
+            if (problem?.title) notice = problem.title;
+        } catch {
+            // no JSON body
+        }
         clearToken();
-        // A full reload is intentional here: it clears all in-memory state from the expired session.
+        sessionStorage.setItem("fintrack_notice", notice); // shown once on the login page
+        // A full reload is intentional here: it clears all in-memory state from the old session.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = "/login";
-        throw new ApiError("Your session has expired. Please log in again.", 401);
+        throw new ApiError(notice, 401);
     }
 
     if (!response.ok) {
@@ -92,9 +100,10 @@ function toQueryString(query: object): string {
 export const api = {
     // Auth
     register: (data: RegisterRequest) =>
-        request<AuthResponse>("/api/auth/register", { method: "POST", body: data }),
+        request<RegisterResponse>("/api/auth/register", { method: "POST", body: data }),
     login: (data: LoginRequest) =>
         request<AuthResponse>("/api/auth/login", { method: "POST", body: data }),
+    demoLogin: () => request<AuthResponse>("/api/auth/demo", { method: "POST" }),
     me: () => request<CurrentUser>("/api/auth/me"),
 
     // Accounts
@@ -129,4 +138,18 @@ export const api = {
     // Dashboard
     getDashboardSummary: (year?: number, month?: number) =>
         request<DashboardSummary>(`/api/dashboard/summary${toQueryString({ year, month })}`),
+
+    
+    // Admin
+    getAdminUsers: (status?: AccessStatus) =>
+        request<AdminUser[]>(`/api/admin/users${toQueryString({ status })}`),
+    getPendingCount: () => request<number>("/api/admin/users/pending-count"),
+    approveUser: (id: number, days?: number) =>
+        request<AdminUser>(`/api/admin/users/${id}/approve`, { method: "POST", body: { days } }),
+    extendUser: (id: number, days?: number) =>
+        request<AdminUser>(`/api/admin/users/${id}/extend`, { method: "POST", body: { days } }),
+    rejectUser: (id: number) =>
+        request<AdminUser>(`/api/admin/users/${id}/reject`, { method: "POST" }),
+    revokeUser: (id: number) =>
+        request<AdminUser>(`/api/admin/users/${id}/revoke`, { method: "POST" }),
 };
