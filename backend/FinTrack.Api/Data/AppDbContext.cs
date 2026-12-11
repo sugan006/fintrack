@@ -12,12 +12,20 @@ public DbSet<Transaction> Transactions => Set<Transaction>();
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    modelBuilder.Entity<User>(e =>
+     modelBuilder.Entity<User>(e =>
     {
         e.Property(u => u.FullName).HasMaxLength(100).IsRequired();
         e.Property(u => u.Email).HasMaxLength(256).IsRequired();
         e.HasIndex(u => u.Email).IsUnique();
         e.Property(u => u.PasswordHash).IsRequired();
+
+        // Stored as text ("Admin", "Pending"...) like the other enums, so the data is readable.
+        e.Property(u => u.Role).HasConversion<string>().HasMaxLength(20)
+         .HasDefaultValue(UserRole.User);
+        e.Property(u => u.Status).HasConversion<string>().HasMaxLength(20)
+         .HasDefaultValue(AccessStatus.Pending);
+        e.Property(u => u.RequestReason).HasMaxLength(300);
+        e.HasIndex(u => u.Status); // the admin page lists users by status
     });
 
     modelBuilder.Entity<Account>(e =>
