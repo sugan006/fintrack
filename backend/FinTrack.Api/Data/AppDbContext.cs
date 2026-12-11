@@ -1,5 +1,6 @@
 using FinTrack.Api.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace FinTrack.Api.Data;
 
@@ -72,5 +73,18 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
     new Category { Id = 5, Name = "Bills", Type = CategoryType.Expense },
     new Category { Id = 6, Name = "Shopping", Type = CategoryType.Expense }
 );
+    // User timestamps are always stored in UTC. PostgreSQL returns them without a time zone,
+    // so mark them as UTC when reading; the API then sends them with a "Z" and browsers convert correctly.
+    var utc = new ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+    var utcNullable = new ValueConverter<DateTime?, DateTime?>(
+        v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
+    modelBuilder.Entity<User>(e =>
+    {
+        e.Property(u => u.CreatedAt).HasConversion(utc);
+        e.Property(u => u.ApprovedAt).HasConversion(utcNullable);
+        e.Property(u => u.AccessExpiresAt).HasConversion(utcNullable);
+    });
 }
 }
