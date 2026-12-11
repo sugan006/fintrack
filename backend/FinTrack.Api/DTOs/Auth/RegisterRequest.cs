@@ -12,4 +12,8 @@ public class RegisterRequest
 
     [Required, MinLength(8), MaxLength(100)]
     public string Password { get; set; } = string.Empty;
+
+    // Why the person wants access, e.g. "Recruiter at XYZ". Shown to the admin.
+    [MaxLength(300)]
+    public string? RequestReason { get; set; }
 }
