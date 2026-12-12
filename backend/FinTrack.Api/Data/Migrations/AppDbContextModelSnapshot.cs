@@ -129,6 +129,33 @@ namespace FinTrack.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinTrack.Api.Entities.ChatUsage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key", "Day")
+                        .IsUnique();
+
+                    b.ToTable("ChatUsages");
+                });
+
             modelBuilder.Entity("FinTrack.Api.Entities.Transaction", b =>
                 {
                     b.Property<int>("Id")

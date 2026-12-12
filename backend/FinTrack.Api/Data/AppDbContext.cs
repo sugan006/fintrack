@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 public DbSet<Account> Accounts => Set<Account>();
 public DbSet<Category> Categories => Set<Category>();
 public DbSet<Transaction> Transactions => Set<Transaction>();
+public DbSet<ChatUsage> ChatUsages => Set<ChatUsage>();
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -85,6 +86,12 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
         e.Property(u => u.CreatedAt).HasConversion(utc);
         e.Property(u => u.ApprovedAt).HasConversion(utcNullable);
         e.Property(u => u.AccessExpiresAt).HasConversion(utcNullable);
+    });
+    
+    modelBuilder.Entity<ChatUsage>(entity =>
+    {
+        entity.Property(u => u.Key).HasMaxLength(100);
+        entity.HasIndex(u => new { u.Key, u.Day }).IsUnique();
     });
 }
 }

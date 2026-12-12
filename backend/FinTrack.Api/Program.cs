@@ -3,11 +3,13 @@ using System.Text.Json.Serialization;
 using FinTrack.Api.Common;
 using FinTrack.Api.Data;
 using FinTrack.Api.Services;
+using FinTrack.Api.Services.Chat;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using System.Threading.RateLimiting;
 
 // Store DateTime values as "timestamp without time zone", the same way SQL Server did.
 // Without this, Npgsql rejects dates that are not marked as UTC (e.g. "2026-12-07" from the frontend).
@@ -24,6 +26,29 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"))
 builder.Services.Configure<AccessSettings>(builder.Configuration.GetSection("Access"));
 // Admin alerts: Telegram when configured, otherwise a no-op (local development, CI).
 builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("Telegram"));
+builder.Services.Configure<AiSettings>(builder.Configuration.GetSection("Ai"));
+// AI chat providers: each one is registered only when its API key and model are set.
+// Order matters: Gemini first, then Groq as the fallback.
+var aiSettings = builder.Configuration.GetSection("Ai").Get<AiSettings>() ?? new AiSettings();
+if (aiSettings.Gemini.IsConfigured)
+{
+    builder.Services.AddHttpClient<GeminiIntentProvider>(client =>
+    {
+        client.BaseAddress = new Uri(GeminiIntentProvider.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    }).RemoveAllLoggers(); // keeps request details out of the logs
+    builder.Services.AddTransient<IChatIntentProvider>(sp => sp.GetRequiredService<GeminiIntentProvider>());
+}
+if (aiSettings.Groq.IsConfigured)
+{
+    builder.Services.AddHttpClient<GroqIntentProvider>(client =>
+    {
+        client.BaseAddress = new Uri(GroqIntentProvider.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    }).RemoveAllLoggers();
+    builder.Services.AddTransient<IChatIntentProvider>(sp => sp.GetRequiredService<GroqIntentProvider>());
+}
+builder.Services.AddScoped<ChatIntentResolver>();
 var telegram = builder.Configuration.GetSection("Telegram").Get<TelegramSettings>() ?? new TelegramSettings();
 if (telegram.IsConfigured)
 {
@@ -68,6 +93,9 @@ builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IChatQueryService, ChatQueryService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -95,6 +123,15 @@ builder.Services.AddRateLimiter(options =>
         limiter.PermitLimit = 30;
         limiter.Window = TimeSpan.FromMinutes(1);
     });
+    // AI chat: a few questions per minute per user (the daily limits are in ChatService)
+    options.AddPolicy("chat", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = aiSettings.Limits.PerMinute,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        }));
 });
 
 var app = builder.Build();
@@ -135,6 +172,7 @@ if (!app.Environment.IsProduction())
 app.UseAuthentication();
 app.UseMiddleware<AccessCheckMiddleware>();
 app.UseMiddleware<DemoReadOnlyMiddleware>(); // after authentication, so it can see the "demo" claim
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 

@@ -1,6 +1,6 @@
 import type {
-    AccessStatus, Account, AdminUser, AuthResponse, Category, CategoryType, CreateAccountRequest,
-    CreateTransactionRequest, CurrentUser, DashboardSummary, LoginRequest,
+    AccessStatus, Account, AdminUser, AuthResponse, Category, CategoryType, ChatResponse, ChatUsage,
+    CreateAccountRequest, CreateTransactionRequest, CurrentUser, DashboardSummary, LoginRequest,
     PagedResult, ProblemDetails, RegisterRequest, RegisterResponse, Transaction, TransactionQuery,
     TransactionRequest, TransferRequest, TransferResponse, UpdateAccountRequest,
 } from "@/types";
@@ -81,6 +81,11 @@ async function request<T>(
             throw new ApiError("Can't reach the server right now. It may be waking up; please try again in a moment.", response.status);
         }
 
+        // The per-minute limiter answers 429 without a body
+        if (!problem && response.status === 429) {
+            throw new ApiError("Too many questions at once. Please wait a minute and try again.", 429);
+        }
+
         const message = problem?.errors
             ? Object.values(problem.errors).flat().join(" ")
             : problem?.title ?? `Request failed with status ${response.status}.`;
@@ -157,4 +162,9 @@ export const api = {
         request<AdminUser>(`/api/admin/users/${id}/reject`, { method: "POST" }),
     revokeUser: (id: number) =>
         request<AdminUser>(`/api/admin/users/${id}/revoke`, { method: "POST" }),
+    
+    // AI chat
+    askChat: (message: string) =>
+        request<ChatResponse>("/api/chat", { method: "POST", body: { message } }),
+    getChatUsage: () => request<ChatUsage>("/api/chat/usage"),
 };
