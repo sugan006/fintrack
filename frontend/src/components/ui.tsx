@@ -26,14 +26,14 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Field({ label, error, id, ...inputProps }: FieldProps) {
     const inputId = id ?? inputProps.name;
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor={inputId} className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {label}
             </label>
             <input
                 id={inputId}
                 aria-invalid={error ? true : undefined}
-                className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900"
+                className="min-h-10 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900"
                 {...inputProps}
             />
             {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
@@ -49,14 +49,14 @@ interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
 export function SelectField({ label, error, id, children, ...selectProps }: SelectFieldProps) {
     const selectId = id ?? selectProps.name;
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor={selectId} className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {label}
             </label>
             <select
                 id={selectId}
                 aria-invalid={error ? true : undefined}
-                className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900"
+                className="min-h-10 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900"
                 {...selectProps}
             >
                 {children}

@@ -124,7 +124,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             )}
 
             {/* Extra bottom padding on phones so the tab bar never covers content */}
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-6">
+            <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-clip px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-6">
                 <ServerWakeNotice>{children}</ServerWakeNotice>
             </main>
 
