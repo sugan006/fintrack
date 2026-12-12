@@ -24,6 +24,7 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"))
 builder.Services.Configure<AccessSettings>(builder.Configuration.GetSection("Access"));
 // Admin alerts: Telegram when configured, otherwise a no-op (local development, CI).
 builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("Telegram"));
+builder.Services.Configure<AiSettings>(builder.Configuration.GetSection("Ai"));
 var telegram = builder.Configuration.GetSection("Telegram").Get<TelegramSettings>() ?? new TelegramSettings();
 if (telegram.IsConfigured)
 {
