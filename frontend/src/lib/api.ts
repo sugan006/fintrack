@@ -76,6 +76,11 @@ async function request<T>(
             // response had no JSON body
         }
 
+        // Proxy errors (API asleep or down) come back without our JSON error body
+        if (!problem && response.status >= 500) {
+            throw new ApiError("Can't reach the server right now. It may be waking up; please try again in a moment.", response.status);
+        }
+
         const message = problem?.errors
             ? Object.values(problem.errors).flat().join(" ")
             : problem?.title ?? `Request failed with status ${response.status}.`;
