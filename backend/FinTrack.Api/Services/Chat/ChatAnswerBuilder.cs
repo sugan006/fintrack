@@ -208,6 +208,8 @@ public static class ChatAnswerBuilder
         to ??= from.Value > today ? MonthEnd(from.Value) : today;
         if (from > to) (from, to) = (to, from);
         if (to.Value.DayNumber - from.Value.DayNumber > 366) from = to.Value.AddDays(-365);
+        // "This month" often comes back as the 1st..today: treat it as the whole month, so it reads "in December 2026"
+        if (from.Value == MonthStart(today) && to.Value == today) to = MonthEnd(today);
         return (from.Value, to.Value);
     }
 

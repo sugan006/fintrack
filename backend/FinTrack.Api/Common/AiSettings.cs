@@ -6,6 +6,7 @@ public class AiSettings
     public AiProviderSettings Gemini { get; set; } = new();
     public AiProviderSettings Groq { get; set; } = new();
     public ChatLimitSettings Limits { get; set; } = new();
+    public string TimeZone { get; set; } = "Asia/Colombo"; // for "today" and the daily reset
 }
 
 public class AiProviderSettings

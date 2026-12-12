@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using System.Threading.RateLimiting;
 
 // Store DateTime values as "timestamp without time zone", the same way SQL Server did.
 // Without this, Npgsql rejects dates that are not marked as UTC (e.g. "2026-12-07" from the frontend).
@@ -93,6 +94,8 @@ builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IChatQueryService, ChatQueryService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -120,6 +123,15 @@ builder.Services.AddRateLimiter(options =>
         limiter.PermitLimit = 30;
         limiter.Window = TimeSpan.FromMinutes(1);
     });
+    // AI chat: a few questions per minute per user (the daily limits are in ChatService)
+    options.AddPolicy("chat", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = aiSettings.Limits.PerMinute,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        }));
 });
 
 var app = builder.Build();
@@ -160,6 +172,7 @@ if (!app.Environment.IsProduction())
 app.UseAuthentication();
 app.UseMiddleware<AccessCheckMiddleware>();
 app.UseMiddleware<DemoReadOnlyMiddleware>(); // after authentication, so it can see the "demo" claim
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 

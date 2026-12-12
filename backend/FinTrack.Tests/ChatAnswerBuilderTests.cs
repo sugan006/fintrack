@@ -121,7 +121,7 @@ public class ChatAnswerBuilderTests
     {
         var answer = Answer(new ChatIntent(ListTransactions, null, "Cash", new(2026, 12, 1), new(2026, 12, 12)));
 
-        Assert.Equal("Your transactions in Cash from 1 Dec 2026 to 12 Dec 2026:", answer.Text);
+        Assert.Equal("Your transactions in Cash in December 2026:", answer.Text);
         Assert.Equal([-300m, -1200m, 20000m], answer.Rows.Select(r => r.Amount));
         Assert.Equal("Transfer in", answer.Rows[2].Label);
     }
@@ -151,5 +151,8 @@ public class ChatAnswerBuilderTests
 
         Assert.Equal((new DateOnly(2025, 12, 1), new DateOnly(2026, 12, 1)), // at most about a year
             ChatAnswerBuilder.Period(new ChatIntent(SpendingTotal, From: new(2024, 1, 1), To: new(2026, 12, 1)), Today));
+        
+        Assert.Equal((new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), // 1st..today reads as the whole month
+            ChatAnswerBuilder.Period(new ChatIntent(SpendingTotal, From: new(2026, 12, 1), To: Today), Today));
     }
 }
