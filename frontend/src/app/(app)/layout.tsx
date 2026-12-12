@@ -14,6 +14,7 @@ const ICONS = {
     accounts: "M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM3 10h18M16 14.5h2",
     transactions: "M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01",
     transfer: "M4 8h15l-4-4M20 16H5l4 4",
+    ask: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01",
     admin: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4",
 };
 
@@ -26,11 +27,19 @@ function Icon({ path }: { path: string }) {
     );
 }
 
-const NAV_LINKS = [
-    { href: "/dashboard", label: "Dashboard", icon: ICONS.dashboard },
+interface NavLink {
+    href: string;
+    label: string;
+    short?: string; // shorter label for the phone tab bar
+    icon: string;
+}
+
+const NAV_LINKS: NavLink[] = [
+    { href: "/dashboard", label: "Dashboard", short: "Home", icon: ICONS.dashboard },
     { href: "/accounts", label: "Accounts", icon: ICONS.accounts },
-    { href: "/transactions", label: "Transactions", icon: ICONS.transactions },
+    { href: "/transactions", label: "Transactions", short: "Activity", icon: ICONS.transactions },
     { href: "/transfer", label: "Transfer", icon: ICONS.transfer },
+    { href: "/ask", label: "Ask", icon: ICONS.ask },
 ];
 
 // Every page in this group needs a logged-in user
@@ -67,7 +76,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         logout();
     }
 
-    const links = isAdmin ? [...NAV_LINKS, { href: "/admin", label: "Admin", icon: ICONS.admin }] : NAV_LINKS;
+    const links: NavLink[] = isAdmin ? [...NAV_LINKS, { href: "/admin", label: "Admin", icon: ICONS.admin }] : NAV_LINKS;
 
     function badge(href: string, className: string) {
         if (href !== "/admin" || pendingCount === 0) return null;
@@ -141,7 +150,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                                     ? "font-medium text-emerald-600 dark:text-emerald-400"
                                     : "text-zinc-500 dark:text-zinc-400"}`}>
                                 <Icon path={link.icon} />
-                                {link.label}
+                                {link.short ?? link.label}
                                 {badge(link.href, "absolute left-1/2 top-1 ml-1.5 px-1 text-[10px] leading-4")}
                             </Link>
                         );

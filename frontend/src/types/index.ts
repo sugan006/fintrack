@@ -173,3 +173,23 @@ export interface AdminUser {
   isExpired: boolean;
   isDemo: boolean;
 }
+
+// AI chat
+export interface ChatRow {
+  label: string;
+  detail: string | null;
+  amount: number; // in transaction lists, money out is negative
+}
+
+export interface ChatResponse {
+  text: string;
+  rows: ChatRow[];
+  remaining: number;
+  dailyLimit: number;
+}
+
+export interface ChatUsage {
+  available: boolean;
+  remaining: number;
+  dailyLimit: number;
+}
