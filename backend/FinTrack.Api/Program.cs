@@ -26,6 +26,28 @@ builder.Services.Configure<AccessSettings>(builder.Configuration.GetSection("Acc
 // Admin alerts: Telegram when configured, otherwise a no-op (local development, CI).
 builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("Telegram"));
 builder.Services.Configure<AiSettings>(builder.Configuration.GetSection("Ai"));
+// AI chat providers: each one is registered only when its API key and model are set.
+// Order matters: Gemini first, then Groq as the fallback.
+var aiSettings = builder.Configuration.GetSection("Ai").Get<AiSettings>() ?? new AiSettings();
+if (aiSettings.Gemini.IsConfigured)
+{
+    builder.Services.AddHttpClient<GeminiIntentProvider>(client =>
+    {
+        client.BaseAddress = new Uri(GeminiIntentProvider.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    }).RemoveAllLoggers(); // keeps request details out of the logs
+    builder.Services.AddTransient<IChatIntentProvider>(sp => sp.GetRequiredService<GeminiIntentProvider>());
+}
+if (aiSettings.Groq.IsConfigured)
+{
+    builder.Services.AddHttpClient<GroqIntentProvider>(client =>
+    {
+        client.BaseAddress = new Uri(GroqIntentProvider.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    }).RemoveAllLoggers();
+    builder.Services.AddTransient<IChatIntentProvider>(sp => sp.GetRequiredService<GroqIntentProvider>());
+}
+builder.Services.AddScoped<ChatIntentResolver>();
 var telegram = builder.Configuration.GetSection("Telegram").Get<TelegramSettings>() ?? new TelegramSettings();
 if (telegram.IsConfigured)
 {
