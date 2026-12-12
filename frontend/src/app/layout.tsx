@@ -24,6 +24,7 @@ export const metadata: Metadata = {
 // Colours the phone's status bar / browser toolbar
 export const viewport: Viewport = {
   themeColor: "#059669",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
